@@ -9,15 +9,16 @@ jobs:
   diagnose:
     runs-on: ubuntu-latest
     steps:
-      - name: Probe item delete shapes
+      - name: Restore half-moved track
         env:
           SPOTIFY_CLIENT_ID: ${{ secrets.SPOTIFY_CLIENT_ID }}
           SPOTIFY_CLIENT_SECRET: ${{ secrets.SPOTIFY_CLIENT_SECRET }}
           SPOTIFY_REFRESH_TOKEN: ${{ secrets.SPOTIFY_REFRESH_TOKEN }}
           SPOTIFY_SOURCE_PLAYLIST_ID: ${{ secrets.SPOTIFY_SOURCE_PLAYLIST_ID }}
+          SPOTIFY_TARGET_PLAYLIST_ID: ${{ secrets.SPOTIFY_TARGET_PLAYLIST_ID }}
         run: |
           node --input-type=module <<'EOF'
-          const TARGET_TRACK_ID = '0GqJGNy4DJi0RVJOwLqunp';
+          const URI = 'spotify:track:0GqJGNy4DJi0RVJOwLqunp';
           const basic = Buffer.from(`${process.env.SPOTIFY_CLIENT_ID}:${process.env.SPOTIFY_CLIENT_SECRET}`).toString('base64');
           const tr = await fetch('https://accounts.spotify.com/api/token', {
             method: 'POST',
@@ -25,47 +26,26 @@ jobs:
             body: new URLSearchParams({ grant_type: 'refresh_token', refresh_token: process.env.SPOTIFY_REFRESH_TOKEN }).toString(),
           });
           const at = (await tr.json()).access_token;
+          const H = { Authorization: `Bearer ${at}`, 'Content-Type': 'application/json' };
           const src = process.env.SPOTIFY_SOURCE_PLAYLIST_ID;
-          const H = { Authorization: `Bearer ${at}` };
-          const url = `https://api.spotify.com/v1/playlists/${src}/items`;
-          const list = async () => {
-            const r = await fetch(`${url}?limit=100`, { headers: H });
-            if (!r.ok) { console.log('LIST FAILED', r.status, (await r.text()).slice(0,200)); return null; }
-            return r.json();
+          const tgt = process.env.SPOTIFY_TARGET_PLAYLIST_ID;
+          const list = async (id) => {
+            const r = await fetch(`https://api.spotify.com/v1/playlists/${id}/items?limit=100`, { headers: H });
+            const j = await r.json();
+            return (j.items ?? []).map((i) => (i.track ?? i.item)?.uri);
           };
-          const before = await list();
-          if (!before) process.exit(1);
-          console.log('TOP-LEVEL KEYS:', Object.keys(before).join(', '));
-                    console.log('snapshot_id:', before.snapshot_id, '| total:', before.total);
-          let uri = null;
-          for (const it of before.items ?? []) {
-            const t = it.track ?? it.item;
-            const mark = t?.id === TARGET_TRACK_ID ? '  <-- duplicate to clean up' : '';
-            console.log(`   ${t?.name} | ${t?.uri}${mark}`);
-            if (t?.id === TARGET_TRACK_ID) uri = t.uri;
+          const srcBefore = await list(src);
+          const tgtBefore = await list(tgt);
+          console.log(`BEFORE  source=${srcBefore.length} (has track: ${srcBefore.includes(URI)})  target=${tgtBefore.length} (has track: ${tgtBefore.includes(URI)})`);
+          if (!srcBefore.includes(URI)) {
+            const r = await fetch(`https://api.spotify.com/v1/playlists/${src}/items`, { method: 'POST', headers: H, body: JSON.stringify({ uris: [URI] }) });
+            console.log('re-add to source ->', r.status);
           }
-          if (!uri) { console.log('\nDuplicate not in source playlist; nothing to probe.'); process.exit(0); }
-          const shapes = [
-            ['{tracks:[{uri}]}', { tracks: [{ uri }] }],
-            ['{items:[{uri}]}', { items: [{ uri }] }],
-            ['{uris:[uri]}', { uris: [uri] }],
-            ['{tracks:[{uri}],snapshot_id}', { tracks: [{ uri }], snapshot_id: before.snapshot_id }],
-            ['{items:[{uri}],snapshot_id}', { items: [{ uri }], snapshot_id: before.snapshot_id }],
-          ];
-          for (const [label, body] of shapes) {
-            const res = await fetch(url, {
-              method: 'DELETE',
-              headers: { ...H, 'Content-Type': 'application/json' },
-              body: JSON.stringify(body),
-            });
-            const text = await res.text();
-            console.log(`\n### DELETE /items ${label} -> ${res.status}`);
-            console.log('    ', text.slice(0, 300).replace(/\n/g, ' '));
-            if (res.ok) {
-              const after = await list();
-              const gone = !(after?.items ?? []).some((i) => (i.track ?? i.item)?.uri === uri);
-              console.log(`    WORKS. total now ${after?.total} | duplicate removed: ${gone}`);
-              break;
-            }
+          if (tgtBefore.includes(URI)) {
+            const r = await fetch(`https://api.spotify.com/v1/playlists/${tgt}/items`, { method: 'DELETE', headers: H, body: JSON.stringify({ items: [{ uri: URI }] }) });
+            console.log('remove from target ->', r.status);
           }
+          const srcAfter = await list(src);
+          const tgtAfter = await list(tgt);
+          console.log(`AFTER   source=${srcAfter.length} (has track: ${srcAfter.includes(URI)})  target=${tgtAfter.length} (has track: ${tgtAfter.includes(URI)})`);
           EOF
