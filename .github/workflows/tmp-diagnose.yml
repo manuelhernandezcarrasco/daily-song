@@ -1,6 +1,8 @@
 name: TMP Diagnose Playlists
 on:
-  workflow_dispatch:
+  push:
+    branches:
+      - t3/fix-unexpected-songs-in-playlist
 permissions:
   contents: read
 jobs:
