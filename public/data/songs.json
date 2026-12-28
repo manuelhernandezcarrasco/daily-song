@@ -1,6 +1,19 @@
 {
-  "playlistUrl": "",
+  "playlistUrl": "https://open.spotify.com/playlist/4O1lROV2RiUgQAHOHI5Plm",
   "timezone": "Europe/Madrid",
   "queueEmpty": false,
-  "songs": []
+  "songs": [
+    {
+      "date": "2026-12-28",
+      "spotifyId": "6oclhaY7rhH3ZCK5YJ9lE2",
+      "spotifyUrl": "https://open.spotify.com/track/6oclhaY7rhH3ZCK5YJ9lE2",
+      "title": "Terminales",
+      "artist": "Cruzando El Charco",
+      "album": "A Mil",
+      "coverUrl": "https://i.scdn.co/image/ab67616d0000b2730a4ab5b034d49204ccb18e76",
+      "durationMs": 201584,
+      "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/f4/63/a0/f463a0d0-3b81-39ef-7177-7aa74d91829f/mzaf_12350698098894547005.plus.aac.p.m4a",
+      "youtubeVideoId": "2IwRDeyLL14"
+    }
+  ]
 }
