@@ -35,6 +35,8 @@ jobs:
           };
           const before = await list();
           if (!before) process.exit(1);
+          console.log('TOP-LEVEL KEYS:', Object.keys(before).join(', '));
+          console.log('FIRST ENTRY RAW:', JSON.stringify(before.items?.[0] ?? null).slice(0, 1200));
           console.log('snapshot_id:', before.snapshot_id, '| total:', before.total);
           let uri = null;
           for (const it of before.items ?? []) {
