@@ -36,13 +36,13 @@ jobs:
           const before = await list();
           if (!before) process.exit(1);
           console.log('TOP-LEVEL KEYS:', Object.keys(before).join(', '));
-          console.log('FIRST ENTRY RAW:', JSON.stringify(before.items?.[0] ?? null).slice(0, 1200));
-          console.log('snapshot_id:', before.snapshot_id, '| total:', before.total);
+                    console.log('snapshot_id:', before.snapshot_id, '| total:', before.total);
           let uri = null;
           for (const it of before.items ?? []) {
-            const mark = it.track?.id === TARGET_TRACK_ID ? '  <-- duplicate to clean up' : '';
-            console.log(`   ${it.track?.name} | ${it.track?.uri}${mark}`);
-            if (it.track?.id === TARGET_TRACK_ID) uri = it.track.uri;
+            const t = it.track ?? it.item;
+            const mark = t?.id === TARGET_TRACK_ID ? '  <-- duplicate to clean up' : '';
+            console.log(`   ${t?.name} | ${t?.uri}${mark}`);
+            if (t?.id === TARGET_TRACK_ID) uri = t.uri;
           }
           if (!uri) { console.log('\nDuplicate not in source playlist; nothing to probe.'); process.exit(0); }
           const shapes = [
@@ -63,7 +63,7 @@ jobs:
             console.log('    ', text.slice(0, 300).replace(/\n/g, ' '));
             if (res.ok) {
               const after = await list();
-              const gone = !(after?.items ?? []).some((i) => i.track?.uri === uri);
+              const gone = !(after?.items ?? []).some((i) => (i.track ?? i.item)?.uri === uri);
               console.log(`    WORKS. total now ${after?.total} | duplicate removed: ${gone}`);
               break;
             }
