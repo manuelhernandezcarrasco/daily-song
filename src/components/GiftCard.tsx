@@ -94,7 +94,7 @@ const doors = [
   { side: 'right', variants: door(1) },
 ] as const;
 
-function Bow() {
+export function Bow() {
   // Gradients read this card's ribbon colours, so ids must differ per card
   const id = useId();
   const loopFill = `url(#${id}-loop)`;

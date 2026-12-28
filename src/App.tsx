@@ -3,15 +3,19 @@ import { MotionConfig } from 'framer-motion';
 import { RefreshCw } from 'lucide-react';
 import { useSongsData } from './hooks/useSongsData';
 import { useOpenedGifts } from './hooks/useOpenedGifts';
+import { useWelcome } from './hooks/useWelcome';
 import { useAudioPlayer } from './hooks/useAudioPlayer';
 import { Header } from './components/Header';
 import { EmptyQueueBanner } from './components/EmptyQueueBanner';
 import { Carousel } from './components/Carousel';
+import { FloatingHearts } from './components/FloatingHearts';
+import { Welcome } from './components/Welcome';
 import type { SongEntry } from './types/song';
 
 export default function App() {
   const { data, songs, loading, error, refetch } = useSongsData();
   const { isOpened, openGift } = useOpenedGifts();
+  const { showWelcome, finishWelcome } = useWelcome();
   const audioPlayer = useAudioPlayer();
 
   const handleOpenGift = useCallback(
@@ -26,7 +30,11 @@ export default function App() {
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className="app isolate flex min-h-dvh flex-col" data-banner={data.queueEmpty}>
+      <div
+        className="app isolate flex min-h-dvh flex-col"
+        data-banner={data.queueEmpty}
+        inert={showWelcome}
+      >
         <Header playlistUrl={data.playlistUrl} />
 
         <EmptyQueueBanner visible={data.queueEmpty} />
@@ -60,7 +68,11 @@ export default function App() {
             />
           )}
         </main>
+
+        <FloatingHearts playing={audioPlayer.isPlaying} />
       </div>
+
+      {showWelcome ? <Welcome onDone={finishWelcome} /> : null}
     </MotionConfig>
   );
 }

@@ -1,4 +1,4 @@
-import { SpotifyGlyph } from './icons';
+import { HeartGlyph, SpotifyGlyph } from './icons';
 
 interface HeaderProps {
   playlistUrl: string;
@@ -14,7 +14,16 @@ export function Header({ playlistUrl }: HeaderProps) {
             alt=""
             className="h-8 w-8"
           />
-          Daily Song
+          {/* Two lines on phones, where the playlist button leaves little room */}
+          <span className="flex flex-col sm:flex-row sm:items-center sm:gap-1.5">
+            <span className="text-xs font-semibold leading-4 tracking-normal text-white/75 sm:text-xl sm:font-extrabold sm:tracking-tight sm:text-white">
+              Canciones para
+            </span>{' '}
+            <span className="flex items-center gap-1.5 leading-5">
+              Miner
+              <HeartGlyph className="heartbeat w-[18px] text-love" />
+            </span>
+          </span>
         </h1>
 
         {playlistUrl ? (

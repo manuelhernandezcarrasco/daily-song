@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, useReducedMotion } from 'framer-motion';
 import type { PaletteStyle } from '../lib/coverPalette';
+import { HeartGlyph } from './icons';
 
 export interface BurstOrigin {
   id: number;
@@ -21,10 +22,10 @@ const COLORS = [
   'var(--ribbon-light)',
   'var(--ribbon)',
   'var(--paper-back)',
-  '#1ed760',
 ];
+const HEART_COLORS = ['var(--color-love)', '#ffb3c4', 'var(--color-love-deep)'];
 
-/** Light and paper scraps, drawn above the carousel so its edges never clip them. */
+/** Light, hearts and paper scraps, drawn above the carousel so its edges never clip them. */
 export function GiftBurst({ origin, onDone }: GiftBurstProps) {
   const reduceMotion = useReducedMotion();
   const pieces = useMemo(
@@ -34,14 +35,20 @@ export function GiftBurst({ origin, onDone }: GiftBurstProps) {
         const distance = 110 + Math.random() * 190;
         const x = Math.cos(angle) * distance;
         const y = Math.sin(angle) * distance - 70;
+        const isHeart = index % 3 !== 0;
+        const size = 14 + Math.random() * 18;
         return {
+          isHeart,
           x,
           y,
           fall: 190 + Math.random() * 220,
-          spin: (Math.random() - 0.5) * 900,
-          width: 5 + Math.random() * 5,
-          height: index % 3 === 0 ? 20 + Math.random() * 10 : 7 + Math.random() * 5,
-          color: COLORS[index % COLORS.length],
+          // Hearts barely turn, so they still read as hearts
+          spin: (Math.random() - 0.5) * (isHeart ? 90 : 900),
+          width: isHeart ? size : 5 + Math.random() * 5,
+          height: isHeart ? size : 20 + Math.random() * 10,
+          color: isHeart
+            ? HEART_COLORS[index % HEART_COLORS.length]
+            : COLORS[index % COLORS.length],
           duration: 1.5 + Math.random() * 0.7,
         };
       }),
@@ -78,7 +85,8 @@ export function GiftBurst({ origin, onDone }: GiftBurstProps) {
                 top: origin.y,
                 width: piece.width,
                 height: piece.height,
-                background: piece.color,
+                color: piece.color,
+                background: piece.isHeart ? undefined : piece.color,
               }}
               initial={{ x: 0, y: 0, scale: 0, rotate: 0, opacity: 1 }}
               animate={{
@@ -95,7 +103,9 @@ export function GiftBurst({ origin, onDone }: GiftBurstProps) {
                 ease: ['easeOut', 'easeIn'],
               }}
               onAnimationComplete={index === 0 ? () => window.setTimeout(onDone, 800) : undefined}
-            />
+            >
+              {piece.isHeart ? <HeartGlyph className="h-full w-full" /> : null}
+            </motion.span>
           ))}
     </div>,
     document.body,
