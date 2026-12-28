@@ -1,0 +1,39 @@
+name: TMP Diagnose Playlists
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  diagnose:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Inspect playlists
+        env:
+          SPOTIFY_CLIENT_ID: ${{ secrets.SPOTIFY_CLIENT_ID }}
+          SPOTIFY_CLIENT_SECRET: ${{ secrets.SPOTIFY_CLIENT_SECRET }}
+          SPOTIFY_REFRESH_TOKEN: ${{ secrets.SPOTIFY_REFRESH_TOKEN }}
+          SPOTIFY_SOURCE_PLAYLIST_ID: ${{ secrets.SPOTIFY_SOURCE_PLAYLIST_ID }}
+          SPOTIFY_TARGET_PLAYLIST_ID: ${{ secrets.SPOTIFY_TARGET_PLAYLIST_ID }}
+        run: |
+          node --input-type=module <<'EOF'
+          const basic = Buffer.from(`${process.env.SPOTIFY_CLIENT_ID}:${process.env.SPOTIFY_CLIENT_SECRET}`).toString('base64');
+          const tokenRes = await fetch('https://accounts.spotify.com/api/token', {
+            method: 'POST',
+            headers: { Authorization: `Basic ${basic}`, 'Content-Type': 'application/x-www-form-urlencoded' },
+            body: new URLSearchParams({ grant_type: 'refresh_token', refresh_token: process.env.SPOTIFY_REFRESH_TOKEN }).toString(),
+          });
+          const tok = await tokenRes.json();
+          console.log('TOKEN SCOPES:', tok.scope ?? '(none reported)');
+          const at = tok.access_token;
+          const get = async (u) => (await fetch(u, { headers: { Authorization: `Bearer ${at}` } })).json();
+          const me = await get('https://api.spotify.com/v1/me');
+          console.log('ME:', me.id, '/ product:', me.product);
+          for (const [label, id] of [['SOURCE', process.env.SPOTIFY_SOURCE_PLAYLIST_ID], ['TARGET', process.env.SPOTIFY_TARGET_PLAYLIST_ID]]) {
+            const p = await get(`https://api.spotify.com/v1/playlists/${id}?fields=name,public,collaborative,owner(id,display_name),tracks(total)`);
+            console.log(`${label}: name=${JSON.stringify(p.name)} owner=${p.owner?.id} ownedByMe=${p.owner?.id === me.id} collaborative=${p.collaborative} public=${p.public} tracks=${p.tracks?.total}`);
+            const items = await get(`https://api.spotify.com/v1/playlists/${id}/tracks?limit=100&fields=items(added_by(id),track(id,name))`);
+            for (const it of items.items ?? []) {
+              console.log(`   ${label} item: ${it.track?.name} | added_by=${it.added_by?.id} | addedByMe=${it.added_by?.id === me.id}`);
+            }
+          }
+          EOF
