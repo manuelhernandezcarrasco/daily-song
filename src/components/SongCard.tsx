@@ -1,41 +1,48 @@
 import { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
-import {
-  Disc3,
-  ExternalLink,
-  Headphones,
-  Loader2,
-  Pause,
-  Play,
-  Youtube,
-} from 'lucide-react';
+import type { Variants } from 'framer-motion';
+import { Disc3, Headphones, Loader2, Pause, Play, Youtube } from 'lucide-react';
 import type { SongEntry } from '../types/song';
 import type { UseAudioPlayerResult } from '../hooks/useAudioPlayer';
+import { SpotifyGlyph } from './icons';
+import { Scrubber } from './Scrubber';
 
 interface SongCardProps {
   song: SongEntry;
-  dateLabel: string;
-  isToday: boolean;
   isActiveCard: boolean;
   audioPlayer: UseAudioPlayerResult;
 }
 
-function formatSeconds(seconds: number): string {
-  if (!Number.isFinite(seconds) || seconds < 0) {
-    return '0:00';
-  }
-  const mins = Math.floor(seconds / 60);
-  const secs = Math.floor(seconds % 60);
-  return `${mins}:${String(secs).padStart(2, '0')}`;
-}
+/** Longer titles get two smaller lines instead of being cut. */
+const LONG_TITLE = 20;
 
-export function SongCard({
-  song,
-  dateLabel,
-  isToday,
-  isActiveCard,
-  audioPlayer,
-}: SongCardProps) {
+const EASE_OUT = [0.16, 1, 0.3, 1] as const;
+
+/* Timed to surface while the gift doors (GiftCard) are still swinging open. */
+const cover: Variants = {
+  wrapped: { scale: 0.72, y: 44, filter: 'brightness(2.4) saturate(0.4)' },
+  shown: {
+    scale: 1,
+    y: 0,
+    filter: 'brightness(1) saturate(1)',
+    transition: { duration: 1.25, delay: 0.5, ease: EASE_OUT },
+  },
+};
+
+const details: Variants = {
+  wrapped: {},
+  shown: { transition: { delayChildren: 0.95, staggerChildren: 0.09 } },
+};
+
+const row: Variants = {
+  wrapped: { opacity: 0, y: 18 },
+  shown: { opacity: 1, y: 0, transition: { duration: 0.6, ease: EASE_OUT } },
+};
+
+const actionClass =
+  'flex h-11 min-w-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-white/10 px-2 text-[13px] font-bold transition hover:bg-white/18 active:scale-[0.97]';
+
+export function SongCard({ song, isActiveCard, audioPlayer }: SongCardProps) {
   const hasPreview = Boolean(song.previewUrl);
   const hasYoutube = Boolean(song.youtubeVideoId);
 
@@ -54,200 +61,174 @@ export function SongCard({
   const isThisSongActive = audioPlayer.activeSongDate === song.date;
   const isThisSongPlaying = isThisSongActive && audioPlayer.isPlaying;
   const isThisSongLoading = isThisSongActive && audioPlayer.isLoading;
-  const currentTime = isThisSongActive ? audioPlayer.currentTime : 0;
-  const duration = isThisSongActive ? audioPlayer.duration : 30;
-  const progress = isThisSongActive ? audioPlayer.progress : 0;
+  const showYoutube = mode === 'youtube' && hasYoutube;
+  const showPreview = hasPreview && mode === 'preview';
+  const showSpotifyEmbed = !hasPreview && !hasYoutube && Boolean(song.spotifyId);
 
   const handleTogglePlay = () => {
-    if (!song.previewUrl) {
-      return;
+    if (song.previewUrl) {
+      audioPlayer.toggle(song.date, song.previewUrl);
     }
-    audioPlayer.toggle(song.date, song.previewUrl);
   };
 
-  const handleSwitchToYoutube = () => {
+  const handleToggleMode = () => {
+    if (mode === 'youtube') {
+      setMode('preview');
+      return;
+    }
     audioPlayer.pause();
     setMode('youtube');
   };
 
-  const handleSwitchToPreview = () => {
-    setMode('preview');
-  };
-
-  const handleSeekClick = (e: React.MouseEvent<HTMLDivElement>) => {
-    if (!isThisSongActive) {
-      if (song.previewUrl) {
-        audioPlayer.play(song.date, song.previewUrl);
-      }
-      return;
-    }
-    const rect = e.currentTarget.getBoundingClientRect();
-    if (rect.width <= 0) {
-      return;
-    }
-    const ratio = (e.clientX - rect.left) / rect.width;
-    audioPlayer.seek(ratio);
-  };
-
   return (
     <motion.article
-      initial={{ opacity: 0, scale: 0.94, rotateY: -8 }}
-      animate={{ opacity: 1, scale: 1, rotateY: 0 }}
-      transition={{ duration: 0.35, ease: 'easeOut' }}
-      className="flex h-[500px] w-full flex-col justify-between overflow-hidden rounded-3xl border border-white/10 bg-[#181818] p-5 shadow-2xl shadow-black/50"
+      initial="wrapped"
+      animate="shown"
+      aria-label={`${song.title}, ${song.artist}`}
+      className="card-surface @container absolute inset-0 flex flex-col overflow-hidden rounded-[var(--card-radius)] p-[var(--card-pad)]"
     >
-      {/* Top media area: Album art OR YouTube player */}
-      <div className="space-y-3">
-        <div className="flex items-center justify-between text-xs text-neutral-400">
-          <span className="rounded-full bg-white/10 px-2.5 py-0.5 font-medium text-neutral-200">
-            {isToday ? 'Hoy' : dateLabel}
-          </span>
-          {hasPreview && hasYoutube ? (
-            <button
-              type="button"
-              onClick={
-                mode === 'youtube' ? handleSwitchToPreview : handleSwitchToYoutube
-              }
-              className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-2.5 py-1 text-[11px] font-medium text-neutral-200 transition hover:bg-white/10"
-            >
-              {mode === 'youtube' ? (
-                <>
-                  <Headphones className="h-3.5 w-3.5 text-[#1DB954]" />
-                  <span>Preview 30s</span>
-                </>
-              ) : (
-                <>
-                  <Youtube className="h-3.5 w-3.5 text-red-400" />
-                  <span>Completa (YouTube)</span>
-                </>
-              )}
-            </button>
-          ) : null}
-        </div>
-
-        {mode === 'youtube' && hasYoutube && isActiveCard ? (
-          <div className="relative aspect-square w-full max-h-[220px] overflow-hidden rounded-2xl bg-black">
-            <iframe
-              title={`${song.title} - ${song.artist} (YouTube)`}
-              src={`https://www.youtube.com/embed/${song.youtubeVideoId}?autoplay=1&rel=0`}
-              className="h-full w-full border-0"
-              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-              allowFullScreen
-            />
-          </div>
+      <motion.div variants={cover} className="aspect-square w-full shrink-0">
+        {showYoutube && isActiveCard ? (
+          <iframe
+            title={`${song.title} - ${song.artist} (YouTube)`}
+            src={`https://www.youtube.com/embed/${song.youtubeVideoId}?autoplay=1&rel=0`}
+            className="h-full w-full rounded-[14px] border-0 bg-black"
+            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+            allowFullScreen
+          />
         ) : (
-          <div className="relative mx-auto aspect-square w-full max-w-[215px] overflow-hidden rounded-2xl bg-neutral-800 shadow-lg shadow-black/40">
+          <div
+            className={`h-full w-full overflow-hidden rounded-[14px] bg-black/30 shadow-[0_16px_32px_-12px_rgb(0_0_0/0.7)] transition-transform duration-700 ease-[cubic-bezier(0.34,1.4,0.5,1)] ${
+              isThisSongPlaying ? 'scale-[1.025]' : 'scale-100'
+            }`}
+          >
             {song.coverUrl && !imageError ? (
               <img
                 src={song.coverUrl}
-                alt={`Portada de ${song.title}`}
+                alt={`Portada de ${song.album || song.title}`}
                 loading="lazy"
+                draggable={false}
                 onError={() => setImageError(true)}
                 className="h-full w-full object-cover"
               />
             ) : (
-              <div className="flex h-full w-full items-center justify-center bg-neutral-800 text-neutral-500">
-                <Disc3 className="h-16 w-16" aria-hidden="true" />
+              <div className="flex h-full w-full items-center justify-center text-white/40">
+                <Disc3 className="h-20 w-20" strokeWidth={1.25} aria-hidden="true" />
               </div>
             )}
           </div>
         )}
-      </div>
+      </motion.div>
 
-      {/* Track metadata */}
-      <div className="mt-3 min-w-0 text-left">
-        <h2
-          className="truncate text-lg font-bold tracking-tight text-white"
-          title={song.title}
-        >
-          {song.title}
-        </h2>
-        <p className="truncate text-sm text-neutral-300" title={song.artist}>
-          {song.artist}
-        </p>
-        {song.album ? (
-          <p className="truncate text-xs text-neutral-500" title={song.album}>
-            {song.album}
-          </p>
-        ) : null}
-      </div>
-
-      {/* Audio controls / Fallbacks */}
-      <div className="mt-3 space-y-3">
-        {hasPreview && mode === 'preview' ? (
-          <div className="rounded-2xl bg-white/5 p-3">
-            <div className="flex items-center gap-3">
-              <button
-                type="button"
-                onClick={handleTogglePlay}
-                aria-label={isThisSongPlaying ? 'Pausar vista previa' : 'Reproducir vista previa'}
-                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#1DB954] text-black shadow-md shadow-[#1DB954]/20 transition hover:bg-[#1ed760] active:scale-95"
-              >
-                {isThisSongLoading ? (
-                  <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
-                ) : isThisSongPlaying ? (
-                  <Pause className="h-5 w-5 fill-current" aria-hidden="true" />
-                ) : (
-                  <Play className="ml-0.5 h-5 w-5 fill-current" aria-hidden="true" />
-                )}
-              </button>
-
-              <div className="flex-1 space-y-1.5">
-                <div
-                  role="slider"
-                  tabIndex={0}
-                  aria-label="Progreso de reproducción"
-                  aria-valuemin={0}
-                  aria-valuemax={Math.round(duration)}
-                  aria-valuenow={Math.round(currentTime)}
-                  onClick={handleSeekClick}
-                  className="group relative h-2 w-full cursor-pointer overflow-hidden rounded-full bg-white/15"
-                >
-                  <div
-                    className="h-full rounded-full bg-[#1DB954] transition-[width] duration-100"
-                    style={{ width: `${progress * 100}%` }}
-                  />
-                </div>
-                <div className="flex items-center justify-between text-[11px] tabular-nums text-neutral-400">
-                  <span>{formatSeconds(currentTime)}</span>
-                  <span>{formatSeconds(duration)}</span>
-                </div>
-              </div>
-            </div>
-
-            {isThisSongActive && audioPlayer.error ? (
-              <p className="mt-2 text-[11px] text-amber-300">
-                {audioPlayer.error}
-              </p>
-            ) : null}
-          </div>
-        ) : !hasPreview && !hasYoutube && song.spotifyId ? (
-          <div className="overflow-hidden rounded-xl">
+      <motion.div
+        variants={details}
+        className="flex min-h-0 flex-1 flex-col justify-between pt-3"
+      >
+        {showSpotifyEmbed ? (
+          <motion.div variants={row} className="overflow-hidden rounded-xl">
+            <h2 className="sr-only">{`${song.title}, ${song.artist}`}</h2>
             <iframe
               title={`Spotify embed - ${song.title}`}
               src={`https://open.spotify.com/embed/track/${song.spotifyId}?utm_source=generator&theme=0`}
               width="100%"
               height="80"
-              className="border-0"
+              className="block border-0"
               allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
               loading="lazy"
             />
-          </div>
+          </motion.div>
+        ) : (
+          <motion.div variants={row} className="flex items-center gap-3">
+            <div className="min-w-0 flex-1">
+              <h2
+                className={`font-extrabold tracking-tight ${
+                  song.title.length > LONG_TITLE
+                    ? 'line-clamp-2 text-[17px] leading-5'
+                    : 'truncate text-[22px] leading-7'
+                }`}
+                title={song.title}
+              >
+                {song.title}
+              </h2>
+              <p
+                className="truncate text-sm font-medium leading-5 text-white/75"
+                title={song.album ? `${song.artist} · ${song.album}` : song.artist}
+              >
+                {song.artist}
+                {song.album ? <span className="text-white/60"> · {song.album}</span> : null}
+              </p>
+            </div>
+
+            {showPreview ? (
+              <button
+                type="button"
+                onClick={handleTogglePlay}
+                aria-label={isThisSongPlaying ? 'Pausar vista previa' : 'Reproducir vista previa'}
+                className="flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-full bg-spotify text-black shadow-[0_8px_20px_-6px_rgb(0_0_0/0.6)] transition hover:scale-105 hover:brightness-110 active:scale-90"
+              >
+                {isThisSongLoading ? (
+                  <Loader2 className="h-6 w-6 animate-spin" aria-hidden="true" />
+                ) : isThisSongPlaying ? (
+                  <Pause className="h-6 w-6 fill-current" aria-hidden="true" />
+                ) : (
+                  <Play className="ml-0.5 h-6 w-6 fill-current" aria-hidden="true" />
+                )}
+              </button>
+            ) : null}
+          </motion.div>
+        )}
+
+        {showPreview ? (
+          <motion.div variants={row}>
+            <Scrubber
+              currentTime={isThisSongActive ? audioPlayer.currentTime : 0}
+              duration={isThisSongActive ? audioPlayer.duration : 30}
+              progress={isThisSongActive ? audioPlayer.progress : 0}
+              isActive={isThisSongActive}
+              error={isThisSongActive ? audioPlayer.error : null}
+              onStart={handleTogglePlay}
+              onSeek={audioPlayer.seek}
+            />
+          </motion.div>
+        ) : showYoutube ? (
+          <p className="text-[13px] font-medium text-white/70">
+            Canción completa en YouTube
+          </p>
         ) : null}
 
-        {/* Open in Spotify CTA */}
-        {song.spotifyUrl ? (
-          <a
-            href={song.spotifyUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="flex w-full items-center justify-center gap-2 rounded-full border border-white/15 bg-white/5 px-4 py-2.5 text-xs font-semibold text-white transition hover:border-[#1DB954]/50 hover:bg-[#1DB954]/15 sm:text-sm"
-          >
-            <span>Abrir en Spotify</span>
-            <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-          </a>
-        ) : null}
-      </div>
+        <motion.div variants={row} className="flex gap-2">
+          {hasPreview && hasYoutube ? (
+            <button type="button" onClick={handleToggleMode}
+              aria-label={showYoutube ? 'Volver al preview de 30 segundos' : 'Escuchar completa en YouTube'}
+              className={`${actionClass} flex-1`}>
+              {showYoutube ? (
+                <Headphones className="hidden @min-[260px]:block h-[18px] w-[18px] shrink-0" aria-hidden="true" />
+              ) : (
+                <Youtube className="hidden @min-[260px]:block h-[18px] w-[18px] shrink-0" aria-hidden="true" />
+              )}
+              {showYoutube ? (
+                'Preview 30 s'
+              ) : (
+                <span>
+                  <span className="hidden @min-[350px]:inline">Canción completa</span>
+                  <span className="@min-[350px]:hidden">Completa</span>
+                </span>
+              )}
+            </button>
+          ) : null}
+          {song.spotifyUrl ? (
+            <a
+              href={song.spotifyUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={`${actionClass} flex-[1.35]`}
+            >
+              <SpotifyGlyph className="hidden @min-[260px]:block h-[18px] w-[18px] shrink-0 text-spotify" />
+              Abrir en Spotify
+            </a>
+          ) : null}
+        </motion.div>
+      </motion.div>
     </motion.article>
   );
 }

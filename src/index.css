@@ -1,20 +1,271 @@
 @import "tailwindcss";
+@import "@fontsource-variable/figtree";
+
+@theme {
+  --font-sans: "Figtree Variable", system-ui, -apple-system, "Segoe UI", Roboto,
+    sans-serif;
+  --color-spotify: #1ed760;
+}
+
+/* Registered so the page background can cross-fade between covers */
+@property --glow {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #14532d;
+}
 
 @layer base {
   html,
   body {
-    background-color: #121212;
+    background-color: #0b0d0c;
     color: #ffffff;
-    font-family:
-      system-ui,
-      -apple-system,
-      BlinkMacSystemFont,
-      "Segoe UI",
-      Roboto,
-      Helvetica,
-      Arial,
-      sans-serif;
+    font-family: var(--font-sans);
     overscroll-behavior-x: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  button,
+  a {
+    touch-action: manipulation;
+  }
+
+  :focus-visible {
+    outline: 2px solid #ffffff;
+    outline-offset: 3px;
+  }
+}
+
+/*
+ * Every card (gift, song, tomorrow) shares this box. The width follows the
+ * viewport height too, so a phone with browser bars never cuts the controls.
+ */
+.app {
+  --banner: 0px;
+  --card-w: clamp(
+    244px,
+    min(82vw, 100dvh - 356px - var(--banner)),
+    400px
+  );
+  /* Spare height goes to the controls instead of empty space around the card */
+  --card-body: clamp(
+    188px,
+    100dvh - var(--card-w) - 214px - var(--banner),
+    232px
+  );
+  --card-h: calc(var(--card-w) + var(--card-body));
+  --card-pad: 14px;
+  --card-radius: 26px;
+  padding-top: env(safe-area-inset-top);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+.app[data-banner="true"] {
+  --banner: 40px;
+}
+
+.card {
+  position: relative;
+  width: 100%;
+  height: var(--card-h);
+  border-radius: var(--card-radius);
+  box-shadow: 0 28px 48px -20px rgb(0 0 0 / 0.8);
+}
+
+.card-surface {
+  background-color: var(--deep);
+  background-image: linear-gradient(180deg, var(--tone), var(--deep) 88%);
+  box-shadow:
+    inset 0 0 0 1px rgb(255 255 255 / 0.08),
+    inset 0 1px 0 rgb(255 255 255 / 0.14);
+}
+
+.track {
+  gap: 14px;
+  padding-inline: calc((100% - var(--card-w)) / 2);
+  /* Extra room so shadows and the opening doors are not clipped */
+  margin-block: -44px -20px;
+  padding-block: 44px 20px;
+}
+
+@media (min-width: 768px) {
+  .track {
+    gap: 28px;
+  }
+}
+
+/* Page background */
+.ambient {
+  background:
+    radial-gradient(
+      70% 60% at 50% 42%,
+      color-mix(in oklab, var(--glow) 55%, transparent),
+      transparent
+    ),
+    linear-gradient(
+      180deg,
+      color-mix(in oklab, var(--glow) 80%, transparent),
+      color-mix(in oklab, var(--glow) 18%, transparent) 78%
+    );
+  opacity: 0.6;
+  transition:
+    --glow 900ms ease,
+    opacity 900ms ease;
+}
+
+.ambient[data-lit="true"] {
+  opacity: 0.82;
+}
+
+.ambient[data-playing="true"] {
+  opacity: 1;
+  animation: breathe 3.6s ease-in-out infinite;
+}
+
+@keyframes breathe {
+  50% {
+    opacity: 0.76;
+  }
+}
+
+/* Wrapping paper */
+.paper {
+  background-color: var(--paper);
+  transition: background-color 600ms ease;
+}
+
+.paper::before,
+.paper::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+.paper::after {
+  background: linear-gradient(
+    155deg,
+    rgb(255 255 255 / 0.2),
+    transparent 34%,
+    rgb(0 0 0 / 0.34)
+  );
+}
+
+.paper[data-pattern="0"]::before {
+  background: repeating-radial-gradient(
+    circle at 50% calc(var(--card-w) / 2),
+    transparent 0 11px,
+    rgb(255 255 255 / 0.13) 11px 12.5px
+  );
+}
+
+.paper[data-pattern="1"]::before {
+  background: repeating-linear-gradient(
+    135deg,
+    rgb(255 255 255 / 0.1) 0 12px,
+    transparent 12px 30px
+  );
+}
+
+.paper[data-pattern="2"]::before {
+  background:
+    radial-gradient(circle, rgb(255 255 255 / 0.2) 3.5px, transparent 4.5px) 0 0 /
+      32px 32px,
+    radial-gradient(circle, rgb(255 255 255 / 0.12) 2px, transparent 3px) 16px
+      16px / 32px 32px;
+}
+
+.paper[data-pattern="3"]::before {
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='44'%3E%3Cg fill='none' stroke='%23fff' stroke-opacity='.17' stroke-width='4' stroke-linecap='round'%3E%3Cpath d='M6 18v8M17 10v24M28 15v14M39 6v32M50 17v10'/%3E%3C/g%3E%3C/svg%3E");
+}
+
+.ribbon-v {
+  background: linear-gradient(
+    90deg,
+    var(--ribbon-dark),
+    var(--ribbon) 18%,
+    var(--ribbon-light) 42%,
+    var(--ribbon) 78%,
+    var(--ribbon-dark)
+  );
+}
+
+.ribbon-h {
+  background: linear-gradient(
+    180deg,
+    var(--ribbon-light),
+    var(--ribbon) 40%,
+    var(--ribbon) 74%,
+    var(--ribbon-dark)
+  );
+}
+
+/* Idle motion runs only on the centred gift */
+.idle-bow,
+.idle-tag {
+  animation-play-state: paused;
+}
+
+[data-active="true"] .idle-bow {
+  animation: bow-nudge 4.2s ease-in-out infinite;
+}
+
+[data-active="true"] .idle-tag {
+  animation: tag-sway 4.2s ease-in-out infinite;
+}
+
+@keyframes bow-nudge {
+  0%,
+  72%,
+  100% {
+    transform: none;
+  }
+  78% {
+    transform: rotate(-5deg) scale(1.05);
+  }
+  84% {
+    transform: rotate(5deg) scale(1.07);
+  }
+  90% {
+    transform: rotate(-2deg) scale(1.02);
+  }
+}
+
+@keyframes tag-sway {
+  0%,
+  72%,
+  100% {
+    transform: rotate(-2.5deg);
+  }
+  82% {
+    transform: rotate(1.5deg);
+  }
+  91% {
+    transform: rotate(-4deg);
+  }
+}
+
+.eq-bar {
+  height: 100%;
+  width: 3px;
+  border-radius: 2px;
+  background: currentColor;
+  transform: scaleY(0.3);
+  transform-origin: bottom;
+  animation: eq 900ms ease-in-out infinite alternate;
+}
+
+.eq-bar:nth-child(2) {
+  animation-duration: 640ms;
+  animation-delay: -300ms;
+}
+
+.eq-bar:nth-child(3) {
+  animation-duration: 760ms;
+  animation-delay: -520ms;
+}
+
+@keyframes eq {
+  to {
+    transform: scaleY(1);
   }
 }
 
@@ -25,4 +276,17 @@
 .no-scrollbar {
   -ms-overflow-style: none;
   scrollbar-width: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ambient[data-playing="true"],
+  [data-active="true"] .idle-bow,
+  [data-active="true"] .idle-tag,
+  .eq-bar {
+    animation: none;
+  }
+
+  .eq-bar {
+    transform: scaleY(0.7);
+  }
 }

@@ -1,5 +1,6 @@
 import { useCallback } from 'react';
-import { Loader2, RefreshCw } from 'lucide-react';
+import { MotionConfig } from 'framer-motion';
+import { RefreshCw } from 'lucide-react';
 import { useSongsData } from './hooks/useSongsData';
 import { useOpenedGifts } from './hooks/useOpenedGifts';
 import { useAudioPlayer } from './hooks/useAudioPlayer';
@@ -24,38 +25,42 @@ export default function App() {
   );
 
   return (
-    <div className="flex min-h-dvh flex-col bg-[#121212] text-white">
-      <Header playlistUrl={data.playlistUrl} />
+    <MotionConfig reducedMotion="user">
+      <div className="app isolate flex min-h-dvh flex-col" data-banner={data.queueEmpty}>
+        <Header playlistUrl={data.playlistUrl} />
 
-      <EmptyQueueBanner visible={data.queueEmpty} />
+        <EmptyQueueBanner visible={data.queueEmpty} />
 
-      <main className="flex flex-1 flex-col items-center justify-center">
-        {loading ? (
-          <div className="flex flex-col items-center gap-3 py-16 text-neutral-400">
-            <Loader2 className="h-8 w-8 animate-spin text-[#1DB954]" />
-            <p className="text-sm">Cargando regalos...</p>
-          </div>
-        ) : error ? (
-          <div className="mx-4 flex max-w-sm flex-col items-center gap-4 rounded-2xl border border-white/10 bg-[#181818] p-6 text-center">
-            <p className="text-sm text-neutral-300">{error}</p>
-            <button
-              type="button"
-              onClick={refetch}
-              className="inline-flex items-center gap-2 rounded-full bg-[#1DB954] px-4 py-2 text-xs font-semibold text-black transition hover:bg-[#1ed760]"
-            >
-              <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Reintentar</span>
-            </button>
-          </div>
-        ) : (
-          <Carousel
-            songs={songs}
-            isOpened={isOpened}
-            onOpenGift={handleOpenGift}
-            audioPlayer={audioPlayer}
-          />
-        )}
-      </main>
-    </div>
+        <main className="flex flex-1 flex-col items-center justify-center">
+          {loading ? (
+            <div role="status" className="w-(--card-w) animate-pulse">
+              <div className="h-(--card-h) rounded-(--card-radius) bg-white/8" />
+              <p className="mt-3 pb-14 text-center text-sm font-medium text-white/70">
+                Envolviendo tu canción...
+              </p>
+            </div>
+          ) : error ? (
+            <div className="mx-6 flex max-w-sm flex-col items-center gap-5 rounded-(--card-radius) bg-white/8 p-8 text-center">
+              <p className="text-base font-medium text-white/85">{error}</p>
+              <button
+                type="button"
+                onClick={refetch}
+                className="inline-flex h-12 items-center gap-2 rounded-full bg-spotify px-6 text-sm font-bold text-black transition hover:brightness-110 active:scale-95"
+              >
+                <RefreshCw className="h-4 w-4" aria-hidden="true" />
+                Reintentar
+              </button>
+            </div>
+          ) : (
+            <Carousel
+              songs={songs}
+              isOpened={isOpened}
+              onOpenGift={handleOpenGift}
+              audioPlayer={audioPlayer}
+            />
+          )}
+        </main>
+      </div>
+    </MotionConfig>
   );
 }

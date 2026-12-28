@@ -1,5 +1,20 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AnimatePresence } from 'framer-motion';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+import type { CSSProperties, ReactNode, Ref } from 'react';
+import {
+  AnimatePresence,
+  motion,
+  useMotionValue,
+  useReducedMotion,
+  useTransform,
+} from 'framer-motion';
+import type { MotionValue } from 'framer-motion';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import type { SongEntry } from '../types/song';
 import type { UseAudioPlayerResult } from '../hooks/useAudioPlayer';
@@ -7,6 +22,12 @@ import {
   formatSongDateLabel,
   getMadridTodayDateString,
 } from '../hooks/useMadridCountdown';
+import { TOMORROW_STYLE, useCoverPalette } from '../lib/coverPalette';
+import type { PaletteStyle } from '../lib/coverPalette';
+import { formatLongDate, getNextDate } from '../lib/dates';
+import { DayStrip } from './DayStrip';
+import { GiftBurst } from './GiftBurst';
+import type { BurstOrigin } from './GiftBurst';
 import { GiftCard } from './GiftCard';
 import { SongCard } from './SongCard';
 import { TomorrowCard } from './TomorrowCard';
@@ -16,6 +37,155 @@ interface CarouselProps {
   isOpened: (date: string) => boolean;
   onOpenGift: (song: SongEntry) => void;
   audioPlayer: UseAudioPlayerResult;
+}
+
+/** Slides within this distance sample their cover, ready before they are swiped in. */
+const PALETTE_RANGE = 3;
+
+interface SlideProps {
+  ref: Ref<HTMLDivElement>;
+  index: number;
+  position: MotionValue<number>;
+  isActive: boolean;
+  palette: PaletteStyle;
+  title: string;
+  subtitle: string;
+  onSelect: () => void;
+  children: ReactNode;
+}
+
+/** Shared frame of every day: coverflow depth plus the date underneath. */
+function Slide({
+  ref,
+  index,
+  position,
+  isActive,
+  palette,
+  title,
+  subtitle,
+  onSelect,
+  children,
+}: SlideProps) {
+  const reduceMotion = useReducedMotion();
+  const offset = useTransform(position, (value) =>
+    Math.max(-1, Math.min(1, index - value)),
+  );
+  const scale = useTransform(offset, (value) => 1 - Math.abs(value) * 0.1);
+  const rotateY = useTransform(offset, (value) => (reduceMotion ? 0 : value * -16));
+  // Neighbours lean in so a sliver of them always shows on narrow phones
+  const x = useTransform(offset, (value) => value * -24);
+  const opacity = useTransform(offset, (value) => 1 - Math.abs(value) * 0.5);
+
+  return (
+    <div
+      ref={ref}
+      data-active={isActive}
+      style={palette}
+      // A neighbour comes to the centre first; its controls work once it is there
+      onClickCapture={(event) => {
+        if (!isActive) {
+          event.preventDefault();
+          event.stopPropagation();
+          onSelect();
+        }
+      }}
+      className={`relative w-(--card-w) shrink-0 snap-center ${
+        isActive ? 'z-10' : 'z-0 cursor-pointer'
+      }`}
+    >
+      <motion.div style={{ x, scale, rotateY, opacity, transformPerspective: 1200 }}>
+        <div className="card">{children}</div>
+        <p className="relative mt-3 text-center">
+          <span className="block text-xl font-extrabold leading-6 tracking-tight">
+            {title}
+          </span>
+          <span className="block text-sm font-medium leading-5 text-white/75">
+            {subtitle}
+          </span>
+        </p>
+      </motion.div>
+    </div>
+  );
+}
+
+interface SongSlideProps {
+  ref: Ref<HTMLDivElement>;
+  index: number;
+  song: SongEntry;
+  position: MotionValue<number>;
+  isActive: boolean;
+  isNear: boolean;
+  opened: boolean;
+  todayDateStr: string;
+  audioPlayer: UseAudioPlayerResult;
+  onSelect: () => void;
+  onOpenGift: (song: SongEntry) => void;
+  onBurst: (origin: BurstOrigin) => void;
+}
+
+function SongSlide({
+  ref,
+  index,
+  song,
+  position,
+  isActive,
+  isNear,
+  opened,
+  todayDateStr,
+  audioPlayer,
+  onSelect,
+  onOpenGift,
+  onBurst,
+}: SongSlideProps) {
+  const palette = useCoverPalette(song.coverUrl, isNear);
+  const isToday = song.date === todayDateStr;
+  const longDate = formatLongDate(song.date);
+  const [weekday, dayAndMonth] = longDate.split(', ');
+
+  const handleOpen = (card: HTMLElement) => {
+    // Audio must start inside the tap itself, or mobile browsers block it
+    onOpenGift(song);
+    navigator.vibrate?.([14, 60, 26]);
+    const rect = card.getBoundingClientRect();
+    onBurst({
+      id: Date.now(),
+      x: rect.left + rect.width / 2,
+      y: rect.top + rect.width / 2,
+      palette,
+    });
+  };
+
+  return (
+    <Slide
+      ref={ref}
+      index={index}
+      position={position}
+      isActive={isActive}
+      palette={palette}
+      title={isToday ? 'Hoy' : (dayAndMonth ?? longDate)}
+      subtitle={isToday ? longDate : dayAndMonth ? weekday : ''}
+      onSelect={onSelect}
+    >
+      <AnimatePresence initial={false}>
+        {opened ? (
+          <SongCard
+            key="song"
+            song={song}
+            isActiveCard={isActive}
+            audioPlayer={audioPlayer}
+          />
+        ) : (
+          <GiftCard
+            key="gift"
+            date={song.date}
+            dateLabel={formatSongDateLabel(song.date, todayDateStr)}
+            isToday={isToday}
+            onOpen={handleOpen}
+          />
+        )}
+      </AnimatePresence>
+    </Slide>
+  );
 }
 
 export function Carousel({
@@ -35,230 +205,165 @@ export function Carousel({
   const initialIndex = Math.max(0, chronologicalSongs.length - 1);
 
   const [activeIndex, setActiveIndex] = useState<number>(initialIndex);
+  const [burst, setBurst] = useState<BurstOrigin | null>(null);
   const trackRef = useRef<HTMLDivElement | null>(null);
   const slideRefs = useRef<(HTMLDivElement | null)[]>([]);
-  const hasInitializedScrollRef = useRef(false);
   const prevActiveIndexRef = useRef<number>(initialIndex);
+  const position = useMotionValue(initialIndex);
+  const reduceMotion = useReducedMotion();
+
+  const activeSong = chronologicalSongs[activeIndex] as SongEntry | undefined;
+  const activePalette = useCoverPalette(activeSong?.coverUrl);
+  const glow = activeSong ? activePalette['--paper'] : 'hsl(150 12% 22%)';
+  const playingDate = audioPlayer.isPlaying ? audioPlayer.activeSongDate : null;
+
+  // Fractional index of the centred slide; drives depth and the active day
+  const syncPosition = useCallback(() => {
+    const track = trackRef.current;
+    const first = slideRefs.current[0];
+    const last = slideRefs.current[totalSlides - 1];
+    if (!track || !first || !last) {
+      return;
+    }
+    // Measured end to end: offsetLeft is rounded, and per-slide error adds up
+    const distance = last.offsetLeft - first.offsetLeft;
+    const next = distance > 0 ? (track.scrollLeft / distance) * (totalSlides - 1) : 0;
+    // Settle on exact integers so a resting card has no transform and stays crisp
+    const nearest = Math.round(next);
+    position.set(Math.abs(next - nearest) < 0.01 ? nearest : next);
+    setActiveIndex(Math.max(0, Math.min(totalSlides - 1, nearest)));
+  }, [position, totalSlides]);
 
   const scrollToIndex = useCallback(
     (index: number, behavior: ScrollBehavior = 'smooth') => {
       const clamped = Math.max(0, Math.min(totalSlides - 1, index));
-      const slide = slideRefs.current[clamped];
-      if (slide) {
-        slide.scrollIntoView({
-          behavior,
-          inline: 'center',
-          block: 'nearest',
-        });
-      }
-      setActiveIndex(clamped);
+      slideRefs.current[clamped]?.scrollIntoView({
+        behavior: reduceMotion ? 'auto' : behavior,
+        inline: 'center',
+        block: 'nearest',
+      });
     },
-    [totalSlides],
+    [reduceMotion, totalSlides],
   );
 
   // Default initial scroll position to today's card (center)
-  useEffect(() => {
-    if (hasInitializedScrollRef.current && chronologicalSongs.length === 0) {
-      return;
-    }
-    const targetIndex = Math.max(0, chronologicalSongs.length - 1);
-    const frameId = window.requestAnimationFrame(() => {
-      scrollToIndex(targetIndex, 'auto');
-      hasInitializedScrollRef.current = true;
+  useLayoutEffect(() => {
+    slideRefs.current[initialIndex]?.scrollIntoView({
+      behavior: 'instant',
+      inline: 'center',
+      block: 'nearest',
     });
+    syncPosition();
+  }, [initialIndex, syncPosition]);
 
-    return () => window.cancelAnimationFrame(frameId);
-  }, [chronologicalSongs.length, scrollToIndex]);
+  useEffect(() => {
+    window.addEventListener('resize', syncPosition);
+    return () => window.removeEventListener('resize', syncPosition);
+  }, [syncPosition]);
 
   // Pause audio automatically when switching to a different card
   useEffect(() => {
     if (prevActiveIndexRef.current !== activeIndex) {
-      const activeSong = chronologicalSongs[activeIndex];
-      if (!activeSong || audioPlayer.activeSongDate !== activeSong.date) {
+      const song = chronologicalSongs[activeIndex];
+      if (!song || audioPlayer.activeSongDate !== song.date) {
         audioPlayer.pause();
       }
       prevActiveIndexRef.current = activeIndex;
     }
   }, [activeIndex, chronologicalSongs, audioPlayer]);
 
-  // Sync activeIndex while user swipes/scrolls horizontally
-  const handleScroll = useCallback(() => {
-    const track = trackRef.current;
-    if (!track) {
-      return;
-    }
-
-    const trackCenter = track.scrollLeft + track.clientWidth / 2;
-    let closestIndex = 0;
-    let closestDistance = Number.POSITIVE_INFINITY;
-
-    slideRefs.current.forEach((slide, idx) => {
-      if (!slide) {
-        return;
-      }
-      const slideCenter = slide.offsetLeft + slide.offsetWidth / 2;
-      const distance = Math.abs(trackCenter - slideCenter);
-      if (distance < closestDistance) {
-        closestDistance = distance;
-        closestIndex = idx;
-      }
-    });
-
-    setActiveIndex(closestIndex);
-  }, []);
-
-  const canGoPrev = activeIndex > 0;
-  const canGoNext = activeIndex < totalSlides - 1;
+  const arrowClass =
+    'absolute top-[calc(var(--card-h)/2-24px)] z-20 hidden h-12 w-12 items-center justify-center rounded-full bg-black/45 ring-1 ring-inset ring-white/15 backdrop-blur-md transition hover:scale-105 hover:bg-black/70 active:scale-95 disabled:pointer-events-none disabled:opacity-0 md:flex';
 
   return (
-    <section
-      aria-label="Carrusel de canciones diarias"
-      className="relative flex w-full flex-1 flex-col items-center justify-center py-4 sm:py-8"
-    >
-      {/* Desktop navigation arrows */}
-      <div className="pointer-events-none relative flex w-full max-w-5xl items-center justify-center">
+    <section aria-label="Carrusel de canciones diarias" className="w-full">
+      <div
+        aria-hidden="true"
+        data-lit={activeSong ? isOpened(activeSong.date) : false}
+        data-playing={Boolean(activeSong) && playingDate === activeSong?.date}
+        style={{ '--glow': glow } as CSSProperties}
+        className="ambient pointer-events-none fixed inset-0 -z-10"
+      />
+
+      <div className="relative">
         <button
           type="button"
           onClick={() => scrollToIndex(activeIndex - 1)}
-          disabled={!canGoPrev}
+          disabled={activeIndex <= 0}
           aria-label="Día anterior"
-          className="pointer-events-auto absolute left-4 z-10 hidden h-11 w-11 items-center justify-center rounded-full border border-white/15 bg-[#181818]/90 text-white shadow-lg backdrop-blur transition hover:border-white/30 hover:bg-[#242424] disabled:cursor-not-allowed disabled:opacity-30 md:flex"
+          className={`${arrowClass} left-[calc(50%-var(--card-w)/2-74px)]`}
         >
-          <ChevronLeft className="h-5 w-5" aria-hidden="true" />
+          <ChevronLeft className="h-6 w-6" aria-hidden="true" />
         </button>
 
         {/* Horizontal snap carousel */}
         <div
           ref={trackRef}
-          onScroll={handleScroll}
-          className="no-scrollbar pointer-events-auto flex w-full snap-x snap-mandatory gap-4 overflow-x-auto px-[calc((100vw-min(86vw,360px))/2)] py-2 sm:gap-6 md:px-[calc((min(100vw,64rem)-360px)/2)]"
+          onScroll={syncPosition}
+          className="track no-scrollbar relative flex w-full snap-x snap-mandatory overflow-x-auto overflow-y-hidden"
         >
-          {chronologicalSongs.map((song, idx) => {
-            const opened = isOpened(song.date);
-            const dateLabel = formatSongDateLabel(song.date, todayDateStr);
-            const isToday =
-              song.date === todayDateStr ||
-              idx === chronologicalSongs.length - 1;
-            const isActiveCard = activeIndex === idx;
+          {chronologicalSongs.map((song, idx) => (
+            <SongSlide
+              key={song.date}
+              ref={(el) => {
+                slideRefs.current[idx] = el;
+              }}
+              index={idx}
+              song={song}
+              position={position}
+              isActive={activeIndex === idx}
+              isNear={Math.abs(idx - activeIndex) <= PALETTE_RANGE}
+              opened={isOpened(song.date)}
+              todayDateStr={todayDateStr}
+              audioPlayer={audioPlayer}
+              onSelect={() => scrollToIndex(idx)}
+              onOpenGift={onOpenGift}
+              onBurst={setBurst}
+            />
+          ))}
 
-            return (
-              <div
-                key={song.date}
-                ref={(el) => {
-                  slideRefs.current[idx] = el;
-                }}
-                className={`flex w-[min(86vw,360px)] shrink-0 snap-center flex-col items-center gap-3 transition-opacity duration-200 ${
-                  isActiveCard ? 'opacity-100' : 'opacity-65'
-                }`}
-              >
-                <AnimatePresence mode="wait">
-                  {opened ? (
-                    <SongCard
-                      key={`song-${song.date}`}
-                      song={song}
-                      dateLabel={dateLabel}
-                      isToday={isToday}
-                      isActiveCard={isActiveCard}
-                      audioPlayer={audioPlayer}
-                    />
-                  ) : (
-                    <GiftCard
-                      key={`gift-${song.date}`}
-                      dateLabel={dateLabel}
-                      isToday={isToday}
-                      onOpen={() => onOpenGift(song)}
-                    />
-                  )}
-                </AnimatePresence>
-
-                <span
-                  className={`text-xs font-medium tracking-wide ${
-                    isActiveCard ? 'text-white' : 'text-neutral-500'
-                  }`}
-                >
-                  {dateLabel}
-                </span>
-              </div>
-            );
-          })}
-
-          {/* Tomorrow placeholder card */}
-          <div
+          <Slide
             ref={(el) => {
               slideRefs.current[chronologicalSongs.length] = el;
             }}
-            className={`flex w-[min(86vw,360px)] shrink-0 snap-center flex-col items-center gap-3 transition-opacity duration-200 ${
-              activeIndex === chronologicalSongs.length
-                ? 'opacity-100'
-                : 'opacity-65'
-            }`}
+            index={chronologicalSongs.length}
+            position={position}
+            isActive={activeIndex === chronologicalSongs.length}
+            palette={TOMORROW_STYLE}
+            title="Mañana"
+            subtitle={formatLongDate(getNextDate(todayDateStr))}
+            onSelect={() => scrollToIndex(chronologicalSongs.length)}
           >
             <TomorrowCard />
-            <span
-              className={`text-xs font-medium tracking-wide ${
-                activeIndex === chronologicalSongs.length
-                  ? 'text-white'
-                  : 'text-neutral-500'
-              }`}
-            >
-              Mañana
-            </span>
-          </div>
+          </Slide>
         </div>
 
         <button
           type="button"
           onClick={() => scrollToIndex(activeIndex + 1)}
-          disabled={!canGoNext}
+          disabled={activeIndex >= totalSlides - 1}
           aria-label="Día siguiente"
-          className="pointer-events-auto absolute right-4 z-10 hidden h-11 w-11 items-center justify-center rounded-full border border-white/15 bg-[#181818]/90 text-white shadow-lg backdrop-blur transition hover:border-white/30 hover:bg-[#242424] disabled:cursor-not-allowed disabled:opacity-30 md:flex"
+          className={`${arrowClass} right-[calc(50%-var(--card-w)/2-74px)]`}
         >
-          <ChevronRight className="h-5 w-5" aria-hidden="true" />
+          <ChevronRight className="h-6 w-6" aria-hidden="true" />
         </button>
       </div>
 
-      {/* Date indicators */}
       {totalSlides > 1 ? (
-        <nav
-          aria-label="Indicadores de días"
-          className="mt-4 flex max-w-full items-center gap-1.5 overflow-x-auto px-4 py-1 no-scrollbar"
-        >
-          {chronologicalSongs.map((song, idx) => {
-            const label = formatSongDateLabel(song.date, todayDateStr);
-            const active = activeIndex === idx;
-            return (
-              <button
-                key={song.date}
-                type="button"
-                onClick={() => scrollToIndex(idx)}
-                aria-label={`Ir a ${label}`}
-                aria-current={active ? 'true' : undefined}
-                className={`rounded-full px-2.5 py-1 text-[11px] font-medium transition ${
-                  active
-                    ? 'bg-[#1DB954] text-black'
-                    : 'bg-white/10 text-neutral-400 hover:bg-white/15 hover:text-white'
-                }`}
-              >
-                {label}
-              </button>
-            );
-          })}
-          <button
-            type="button"
-            onClick={() => scrollToIndex(chronologicalSongs.length)}
-            aria-label="Ir a Mañana"
-            aria-current={
-              activeIndex === chronologicalSongs.length ? 'true' : undefined
-            }
-            className={`rounded-full px-2.5 py-1 text-[11px] font-medium transition ${
-              activeIndex === chronologicalSongs.length
-                ? 'bg-[#1DB954] text-black'
-                : 'bg-white/10 text-neutral-400 hover:bg-white/15 hover:text-white'
-            }`}
-          >
-            ?
-          </button>
-        </nav>
+        <div className="relative z-20 mt-2">
+          <DayStrip
+            songs={chronologicalSongs}
+            activeIndex={activeIndex}
+            todayDateStr={todayDateStr}
+            playingDate={playingDate}
+            isOpened={isOpened}
+            onSelect={scrollToIndex}
+          />
+        </div>
+      ) : null}
+
+      {burst ? (
+        <GiftBurst key={burst.id} origin={burst} onDone={() => setBurst(null)} />
       ) : null}
     </section>
   );

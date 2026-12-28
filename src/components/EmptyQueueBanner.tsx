@@ -1,5 +1,3 @@
-import { Info } from 'lucide-react';
-
 interface EmptyQueueBannerProps {
   visible: boolean;
 }
@@ -10,17 +8,14 @@ export function EmptyQueueBanner({ visible }: EmptyQueueBannerProps) {
   }
 
   return (
-    <div className="mx-auto mt-3 w-full max-w-xl px-4">
-      <div
+    <div className="relative z-20 flex h-10 items-start justify-center px-4">
+      <p
         role="status"
-        className="flex items-center gap-2.5 rounded-xl border border-amber-400/20 bg-amber-500/10 px-3.5 py-2.5 text-xs text-amber-200/90 sm:text-sm"
+        className="flex items-center gap-2 rounded-full bg-black/30 px-3.5 py-1.5 text-xs font-medium text-white/80"
       >
-        <Info className="h-4 w-4 shrink-0 text-amber-300" aria-hidden="true" />
-        <p>
-          La lista de próximas canciones está vacía por ahora. Mientras tanto,
-          puedes volver a escuchar todo el histórico.
-        </p>
-      </div>
+        <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-amber-300" />
+        No hay próximas canciones. El histórico sigue aquí.
+      </p>
     </div>
   );
 }
