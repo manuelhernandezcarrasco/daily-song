@@ -30,13 +30,22 @@ jobs:
           const src = process.env.SPOTIFY_SOURCE_PLAYLIST_ID;
           const tgt = process.env.SPOTIFY_TARGET_PLAYLIST_ID;
           const list = async (id) => {
-            const r = await fetch(`https://api.spotify.com/v1/playlists/${id}/items?limit=100`, { headers: H });
-            const j = await r.json();
-            return (j.items ?? []).map((i) => (i.track ?? i.item)?.uri);
+            const uris = [];
+            let url = `https://api.spotify.com/v1/playlists/${id}/items?limit=100`;
+            while (url) {
+              const r = await fetch(url, { headers: H });
+              if (!r.ok) { console.log('list failed', id, r.status); break; }
+              const j = await r.json();
+              for (const i of j.items ?? []) uris.push((i.track ?? i.item)?.uri);
+              url = j.next;
+            }
+            return uris;
           };
           const srcBefore = await list(src);
           const tgtBefore = await list(tgt);
           console.log(`BEFORE  source=${srcBefore.length} (has track: ${srcBefore.includes(URI)})  target=${tgtBefore.length} (has track: ${tgtBefore.includes(URI)})`);
+          const dupes = tgtBefore.filter((u) => u === URI).length;
+          console.log('copies in target:', dupes);
           if (!srcBefore.includes(URI)) {
             const r = await fetch(`https://api.spotify.com/v1/playlists/${src}/items`, { method: 'POST', headers: H, body: JSON.stringify({ uris: [URI] }) });
             console.log('re-add to source ->', r.status);
