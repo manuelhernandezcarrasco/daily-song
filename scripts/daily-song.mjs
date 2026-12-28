@@ -203,16 +203,19 @@ async function addTrackToPlaylist(playlistId, uri, accessToken) {
 }
 
 async function removeTrackFromPlaylist(playlistId, uri, accessToken) {
+  // The two endpoints disagree on the request body: /items wants `items`,
+  // /tracks wants `tracks`. Sending `tracks` to /items yields 400 "No uris
+  // provided", which used to fall through to /tracks -- forbidden for this app.
   const endpoints = [
-    `https://api.spotify.com/v1/playlists/${encodeURIComponent(playlistId)}/items`,
-    `https://api.spotify.com/v1/playlists/${encodeURIComponent(playlistId)}/tracks`,
+    [`https://api.spotify.com/v1/playlists/${encodeURIComponent(playlistId)}/items`, { items: [{ uri }] }],
+    [`https://api.spotify.com/v1/playlists/${encodeURIComponent(playlistId)}/tracks`, { tracks: [{ uri }] }],
   ];
 
   let lastError = '';
-  for (const url of endpoints) {
+  for (const [url, payload] of endpoints) {
     const res = await spotifyFetch(url, accessToken, {
       method: 'DELETE',
-      body: JSON.stringify({ tracks: [{ uri }] }),
+      body: JSON.stringify(payload),
     });
     if (res.ok) return;
 
@@ -413,11 +416,22 @@ async function main() {
 
   console.log(`Selected track: "${title}" by ${artist} (${chosen.id})`);
 
-  console.log('Adding track to target playlist...');
-  await addTrackToPlaylist(targetPlaylistId, chosen.uri, accessToken);
-
+  // Remove before adding: if the removal fails we abort having changed nothing,
+  // rather than leaving the track sitting in both playlists.
   console.log('Removing track from source playlist...');
   await removeTrackFromPlaylist(sourcePlaylistId, chosen.uri, accessToken);
+
+  // Past this point the track has already left the queue, so a failure here must
+  // not lose the day: warn and still record the song.
+  console.log('Adding track to target playlist...');
+  try {
+    await addTrackToPlaylist(targetPlaylistId, chosen.uri, accessToken);
+  } catch (error) {
+    console.warn(
+      `Track was removed from the source playlist but could not be added to the target playlist: ${error.message}`
+    );
+    console.warn(`Add it manually: ${chosen.uri}`);
+  }
 
   console.log('Enriching audio metadata (iTunes/Deezer preview & YouTube video)...');
   let previewUrl = await findItunesPreview(primaryArtist, title);
