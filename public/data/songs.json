@@ -4,6 +4,18 @@
   "queueEmpty": false,
   "songs": [
     {
+      "date": "2026-12-29",
+      "spotifyId": "0GqJGNy4DJi0RVJOwLqunp",
+      "spotifyUrl": "https://open.spotify.com/track/0GqJGNy4DJi0RVJOwLqunp",
+      "title": "Después de Ti",
+      "artist": "Los del Fuego",
+      "album": "20 Años No Es Nada Todavia Estoy Vivo",
+      "coverUrl": "https://i.scdn.co/image/ab67616d0000b2731344024a168ab4dbac497183",
+      "durationMs": 219977,
+      "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/7e/e0/66/7ee066e6-fc06-1df4-f0f3-9a64b994843e/mzaf_11299519803486676847.plus.aac.p.m4a",
+      "youtubeVideoId": "nkmbdTouBe0"
+    },
+    {
       "date": "2026-12-28",
       "spotifyId": "6oclhaY7rhH3ZCK5YJ9lE2",
       "spotifyUrl": "https://open.spotify.com/track/6oclhaY7rhH3ZCK5YJ9lE2",
