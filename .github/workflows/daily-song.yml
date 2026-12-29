@@ -2,10 +2,10 @@ name: Daily Song
 
 on:
   schedule:
-    # 00:00 Europe/Madrid during CEST (UTC+2)
-    - cron: '0 22 * * *'
-    # 00:00 Europe/Madrid during CET (UTC+1)
-    - cron: '0 23 * * *'
+    # ~00:07 Europe/Madrid during CEST (UTC+2); offset from :00 to avoid GitHub cron queues
+    - cron: '7 22 * * *'
+    # ~00:07 Europe/Madrid during CET (UTC+1)
+    - cron: '7 23 * * *'
   workflow_dispatch:
     inputs:
       force:
@@ -24,6 +24,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       changed: ${{ steps.commit.outputs.changed }}
+      sha: ${{ steps.commit.outputs.sha }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -57,6 +58,7 @@ jobs:
             TODAY=$(TZ=Europe/Madrid date +%Y-%m-%d)
             git commit -m "chore(daily-song): update song for ${TODAY}"
             git push
+            echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
             echo "changed=true" >> "$GITHUB_OUTPUT"
           fi
 
@@ -64,3 +66,5 @@ jobs:
     needs: update
     if: needs.update.outputs.changed == 'true'
     uses: ./.github/workflows/deploy.yml
+    with:
+      ref: ${{ needs.update.outputs.sha }}
