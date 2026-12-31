@@ -4,6 +4,18 @@
   "queueEmpty": false,
   "songs": [
     {
+      "date": "2026-12-31",
+      "spotifyId": "6RtPijgfPKROxEzTHNRiDp",
+      "spotifyUrl": "https://open.spotify.com/track/6RtPijgfPKROxEzTHNRiDp",
+      "title": "Rude",
+      "artist": "MAGIC!",
+      "album": "Don't Kill the Magic",
+      "coverUrl": "https://i.scdn.co/image/ab67616d0000b273b1c2609c8b258ad621d4057b",
+      "durationMs": 224849,
+      "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/41/32/08/413208e4-3d6e-eddc-b9b9-8fc7f1040e08/mzaf_80700342777456642.plus.aac.p.m4a",
+      "youtubeVideoId": "PIh2xe4jnpk"
+    },
+    {
       "date": "2026-12-30",
       "spotifyId": "7x00uv5aDR0MA8eIk7xAuf",
       "spotifyUrl": "https://open.spotify.com/track/7x00uv5aDR0MA8eIk7xAuf",
